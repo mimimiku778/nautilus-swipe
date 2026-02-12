@@ -45,7 +45,7 @@ The setup script will:
 1. Install build dependencies if missing
 2. Configure `/dev/uinput` permissions (udev rule + `input` group)
 3. Build the shared library
-4. Install it and create `.desktop` + D-Bus service overrides
+4. Install a wrapper script, `.desktop` override, and D-Bus service override
 
 Close and reopen Nautilus to activate.
 
@@ -197,7 +197,7 @@ setup.sh は以下を自動実行します:
 1. 不足している依存パッケージのインストール
 2. `/dev/uinput` の権限設定 (udev ルール作成 + `input` グループ追加)
 3. 共有ライブラリのビルド
-4. ライブラリのインストールと `.desktop` / D-Bus サービスのオーバーライド作成
+4. ラッパースクリプト・`.desktop` / D-Bus サービスのオーバーライド作成
 
 インストール後、Nautilus を閉じて再度開くと反映されます。
 

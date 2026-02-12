@@ -9,6 +9,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 LIB_DIR="/usr/local/lib/$(gcc -dumpmachine 2>/dev/null || echo x86_64-linux-gnu)"
 TARGET="libnautilus-swipe.so"
+WRAPPER="/usr/local/bin/nautilus-swipe-wrapper"
 
 DESKTOP_SRC="/usr/share/applications/org.gnome.Nautilus.desktop"
 DESKTOP_DEST="$HOME/.local/share/applications/org.gnome.Nautilus.desktop"
@@ -75,19 +76,25 @@ build() {
 
 # ── Install ────────────────────────────────────────
 install_lib() {
-    info "Installing library..."
+    info "Installing library and wrapper..."
 
     # Library (atomic replace)
     sudo mkdir -p "$LIB_DIR"
     sudo cp "$SCRIPT_DIR/$TARGET" "$LIB_DIR/$TARGET.tmp"
     sudo chmod 644 "$LIB_DIR/$TARGET.tmp"
     sudo mv "$LIB_DIR/$TARGET.tmp" "$LIB_DIR/$TARGET"
-    ok "Library installed: $LIB_DIR/$TARGET"
+    ok "Library: $LIB_DIR/$TARGET"
+
+    # Wrapper script (substitute library path)
+    sed "s|@@LIB_PATH@@|$LIB_DIR/$TARGET|g" "$SCRIPT_DIR/nautilus-swipe-wrapper.sh" \
+        | sudo tee "$WRAPPER" > /dev/null
+    sudo chmod 755 "$WRAPPER"
+    ok "Wrapper: $WRAPPER"
 
     # .desktop override (for GUI/menu launches)
     mkdir -p "$(dirname "$DESKTOP_DEST")"
     if [[ -f "$DESKTOP_SRC" ]]; then
-        sed "s|^Exec=nautilus|Exec=env LD_PRELOAD=$LIB_DIR/$TARGET nautilus|" \
+        sed "s|^Exec=nautilus|Exec=$WRAPPER|" \
             "$DESKTOP_SRC" > "$DESKTOP_DEST"
         ok ".desktop override: $DESKTOP_DEST"
     else
@@ -97,7 +104,7 @@ install_lib() {
     # D-Bus service override (for activation from other apps)
     mkdir -p "$(dirname "$DBUS_DEST")"
     if [[ -f "$DBUS_SRC" ]]; then
-        sed "s|^Exec=.*|Exec=env LD_PRELOAD=$LIB_DIR/$TARGET /usr/bin/nautilus --gapplication-service|" \
+        sed "s|^Exec=.*|Exec=$WRAPPER --gapplication-service|" \
             "$DBUS_SRC" > "$DBUS_DEST"
         ok "D-Bus service override: $DBUS_DEST"
     else

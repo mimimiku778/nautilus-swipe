@@ -6,6 +6,7 @@ TARGET  = libnautilus-swipe.so
 SRC     = nautilus-swipe.c
 
 LIB_DIR ?= /usr/local/lib/$(shell gcc -dumpmachine 2>/dev/null || echo x86_64-linux-gnu)
+WRAPPER  = /usr/local/bin/nautilus-swipe-wrapper
 
 DESKTOP_SRC  = /usr/share/applications/org.gnome.Nautilus.desktop
 DESKTOP_DEST = $(HOME)/.local/share/applications/org.gnome.Nautilus.desktop
@@ -31,10 +32,15 @@ install: $(TARGET)
 	sudo chmod 644 $(LIB_DIR)/$(TARGET).tmp
 	sudo mv $(LIB_DIR)/$(TARGET).tmp $(LIB_DIR)/$(TARGET)
 	@echo "Installed $(LIB_DIR)/$(TARGET)"
+	@# Install wrapper script (substitute library path)
+	sed 's|@@LIB_PATH@@|$(LIB_DIR)/$(TARGET)|g' nautilus-swipe-wrapper.sh \
+		| sudo tee $(WRAPPER) > /dev/null
+	sudo chmod 755 $(WRAPPER)
+	@echo "Installed $(WRAPPER)"
 	@# Create .desktop override
 	@mkdir -p $(HOME)/.local/share/applications
 	@if [ -f $(DESKTOP_SRC) ]; then \
-		sed 's|^Exec=nautilus|Exec=env LD_PRELOAD=$(LIB_DIR)/$(TARGET) nautilus|' \
+		sed 's|^Exec=nautilus|Exec=$(WRAPPER)|' \
 			$(DESKTOP_SRC) > $(DESKTOP_DEST); \
 		echo "Created $(DESKTOP_DEST)"; \
 	else \
@@ -43,7 +49,7 @@ install: $(TARGET)
 	@# Create D-Bus service override
 	@mkdir -p $(HOME)/.local/share/dbus-1/services
 	@if [ -f $(DBUS_SRC) ]; then \
-		sed 's|^Exec=.*|Exec=env LD_PRELOAD=$(LIB_DIR)/$(TARGET) /usr/bin/nautilus --gapplication-service|' \
+		sed 's|^Exec=.*|Exec=$(WRAPPER) --gapplication-service|' \
 			$(DBUS_SRC) > $(DBUS_DEST); \
 		echo "Created $(DBUS_DEST)"; \
 	else \
@@ -54,6 +60,7 @@ install: $(TARGET)
 
 uninstall:
 	sudo rm -f $(LIB_DIR)/$(TARGET)
+	sudo rm -f $(WRAPPER)
 	rm -f $(DESKTOP_DEST)
 	rm -f $(DBUS_DEST)
 	@echo "Uninstalled. Close and reopen Nautilus to revert."
